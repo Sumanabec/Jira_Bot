@@ -44,10 +44,3 @@ cd backend && ../.venv/bin/python -m pytest
 cd frontend && npm run lint && npm run build
 ```
 
-## Adding a model later
-
-Set `LLM_MODEL=provider:model` in `backend/.env`, install that provider's LangChain package (for example `langchain-anthropic` or `langchain-openai`) and set its API key. Provider SDKs read the key from the process environment, not from `backend/.env`, so export it before starting the backend.
-
-## Not done yet
-
-Jira tools, confirmation before changes, access token refresh, a picker for accounts with several Jira sites (the first is used), saved chat history and deployment setup.
