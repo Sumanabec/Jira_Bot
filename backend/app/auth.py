@@ -45,10 +45,23 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+def _site_allowed(cloud_id: str, settings: Settings) -> bool:
+    return not settings.allowed_sites or cloud_id in settings.allowed_sites
+
+
+def current_user(
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> User:
     token = request.cookies.get(SESSION_COOKIE)
     session = db.get(LoginSession, _hash(token)) if token else None
-    if session is None or session.expires_at <= time.time():
+    if (
+        session is None
+        or session.expires_at <= time.time()
+        # Checked on every request so that tightening the list ends old sessions.
+        or not _site_allowed(session.user.cloud_id, settings)
+    ):
         raise HTTPException(401, "Not signed in")
     return session.user
 
@@ -129,23 +142,23 @@ async def callback(
 
         resources_response = await client.get(RESOURCES_URL, headers=headers)
         resources_response.raise_for_status()
-        # Only the first Jira site is used; there is no site picker yet.
-        site = next(
-            (
-                r
-                for r in resources_response.json()
-                if any("jira" in scope for scope in r.get("scopes", []))
-            ),
-            None,
-        )
+        jira_sites = [
+            r
+            for r in resources_response.json()
+            if any("jira" in scope for scope in r.get("scopes", []))
+        ]
         account_id = profile["account_id"]
     except (httpx.HTTPError, KeyError, ValueError) as exc:
         # Log the type only: request details can contain the client secret.
         log.warning("Atlassian sign-in failed: %s", type(exc).__name__)
         return _fail(settings, "atlassian_failed")
 
-    if site is None:
+    if not jira_sites:
         return _fail(settings, "no_jira_site")
+    # The first allowed site is used; there is no site picker yet.
+    site = next((s for s in jira_sites if _site_allowed(s.get("id"), settings)), None)
+    if site is None:
+        return _fail(settings, "site_not_allowed")
 
     fernet = Fernet(settings.token_encryption_key)
     refresh = tokens.get("refresh_token")

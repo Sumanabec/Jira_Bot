@@ -11,6 +11,7 @@ const ERRORS: Record<string, string> = {
   invalid_state: "Your sign-in attempt expired. Please try again.",
   atlassian_failed: "Atlassian could not complete the sign-in. Please try again.",
   no_jira_site: "That Atlassian account has no Jira site. Try a different account.",
+  site_not_allowed: "Your account doesn't have access to this team's Jira site.",
 };
 
 export default function LoginCard({ error }: { error?: string }) {

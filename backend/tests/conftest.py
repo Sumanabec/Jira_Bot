@@ -11,4 +11,5 @@ os.environ.update(
     APP_URL="http://localhost:3000",
     DATABASE_URL=f"sqlite:///{tempfile.mkdtemp()}/test.db",
     LLM_MODEL="",
+    ALLOWED_CLOUD_IDS="",
 )

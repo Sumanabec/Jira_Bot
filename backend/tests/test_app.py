@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import auth
+from app.config import get_settings
 from app.db import Base, LoginSession, User, engine
 from app.main import app
 
@@ -96,6 +97,30 @@ def test_rejected_callback(client, params, error):
 def test_no_jira_site(client, atlassian):
     atlassian["sites"] = []
     assert sign_in(client).headers["location"].endswith("?error=no_jira_site")
+
+
+def allow(monkeypatch, cloud_ids):
+    monkeypatch.setattr(get_settings(), "allowed_cloud_ids", cloud_ids)
+
+
+def test_other_sites_are_rejected(client, monkeypatch):
+    allow(monkeypatch, "someone-else")
+    assert sign_in(client).headers["location"].endswith("?error=site_not_allowed")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_allowed_site_is_chosen_among_several(client, atlassian, monkeypatch):
+    atlassian["sites"] = [{**JIRA_SITE, "id": "other", "name": "other"}, JIRA_SITE]
+    allow(monkeypatch, "cloud-1, cloud-2")
+    sign_in(client)
+    assert client.get("/api/auth/me").json()["site"]["name"] == "acme"
+
+
+def test_existing_session_ends_when_site_is_no_longer_allowed(client, monkeypatch):
+    sign_in(client)
+    allow(monkeypatch, "someone-else")
+    assert client.get("/api/auth/me").status_code == 401
+    assert chat(client).status_code == 401
 
 
 def test_token_exchange_failure(client, atlassian):

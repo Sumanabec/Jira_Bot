@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{BACKEND_DIR / 'app.db'}"
     session_hours: int = 12
     llm_model: str = ""
+    allowed_cloud_ids: str = ""
+
+    @property
+    def allowed_sites(self) -> set[str]:
+        return {s.strip() for s in self.allowed_cloud_ids.split(",") if s.strip()}
 
 
 @lru_cache
